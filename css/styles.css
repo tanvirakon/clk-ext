@@ -2,29 +2,7 @@
    Cozy Hand-Drawn Sketchbook & Cat theme
    Craft paper, pencil borders, wobbly edges, tiny cats.
    ============================================================ */
-@import url("https://fonts.googleapis.com/css2?family=Gaegu:wght@300;400;700&family=Patrick+Hand&display=swap");
-
-:root {
-  --paper: #fbf7ef;
-  --ink: #3d342e;
-  --pencil: #4a3f35;
-  --pencil-soft: rgba(74, 63, 53, 0.25);
-  --sage: #7d9b76;
-  --sage-deep: #6a8663;
-  --terracotta: #d9725b;
-  --terracotta-deep: #c25f49;
-  --ochre: #d99b43;
-  --ochre-deep: #c4883a;
-  --plum: #8c6583;
-  --plum-deep: #785571;
-  --sky: #7aaed6;
-  --sky-deep: #679ec7;
-  --gold: #f0c05a;
-  --honey: #dfb05b;
-  --espresso: #23212c;
-  --wobble: 255px 15px 225px 15px / 15px 225px 15px 255px;
-  --paper-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.055'/%3E%3C/svg%3E");
-}
+/* Color tokens live in theme.css, which every page loads before this file */
 
 /* ---------- craft-paper page with deckled frame ---------- */
 body {
@@ -55,9 +33,9 @@ body::after {
   inset: 6px;
   border-radius: 18px 22px 16px 24px / 22px 16px 24px 18px;
   box-shadow:
-    0 0 0 2px rgba(74, 63, 53, 0.12),
-    inset 0 0 16px rgba(74, 63, 53, 0.08),
-    2px 3px 0 rgba(74, 63, 53, 0.12);
+    0 0 0 2px rgba(var(--line-rgb), 0.12),
+    inset 0 0 16px rgba(var(--shadow-rgb), 0.08),
+    2px 3px 0 rgba(var(--shadow-rgb), 0.12);
   pointer-events: none;
   z-index: 45;
 }
@@ -71,7 +49,7 @@ body::after {
   border-radius: var(--wobble);
   font-size: 18px;
   font-family: inherit;
-  background: #fffdf6;
+  background: var(--card);
   color: var(--ink);
   box-shadow: 2px 3px 0 var(--pencil-soft);
   outline: none;
@@ -93,9 +71,9 @@ body::after {
   user-select: none;
 }
 .custom-time-input:hover {
-  background: #fffcf0;
-  border-color: #2b2623;
-  box-shadow: 2px 3px 0 rgba(74, 63, 53, 0.35);
+  background: var(--card-hover);
+  border-color: var(--ink-strong);
+  box-shadow: 2px 3px 0 rgba(var(--shadow-rgb), 0.35);
 }
 .custom-time-input:focus-visible {
   box-shadow:
@@ -105,7 +83,7 @@ body::after {
 
 .timer-button {
   padding: 6px 16px;
-  background: #fffdf6;
+  background: var(--card);
   color: var(--ink);
   border: 2px solid var(--pencil);
   border-radius: var(--wobble);
@@ -135,7 +113,7 @@ body::after {
 /* ---------- cozy color palette ---------- */
 #set-timer {
   background: var(--sage);
-  color: var(--paper);
+  color: var(--on-accent-light);
 }
 #set-timer:hover {
   background: var(--sage-deep);
@@ -143,7 +121,7 @@ body::after {
 #reset-timer,
 .timer-button.reset {
   background: var(--terracotta);
-  color: var(--paper);
+  color: var(--on-accent-light);
 }
 #reset-timer:hover,
 .timer-button.reset:hover {
@@ -151,28 +129,28 @@ body::after {
 }
 #start-stopwatch {
   background: var(--ochre);
-  color: var(--ink);
+  color: var(--on-accent-dark);
 }
 #start-stopwatch:hover {
   background: var(--ochre-deep);
 }
 #start-pomodoro {
   background: var(--plum);
-  color: var(--paper);
+  color: var(--on-accent-light);
 }
 #start-pomodoro:hover {
   background: var(--plum-deep);
 }
 #pause-stopwatch {
   background: var(--sky);
-  color: var(--ink);
+  color: var(--on-accent-dark);
 }
 #pause-stopwatch:hover {
   background: var(--sky-deep);
 }
 #new-stopwatch {
   background: var(--sage);
-  color: var(--paper);
+  color: var(--on-accent-light);
 }
 #new-stopwatch:hover {
   background: var(--sage-deep);
@@ -184,7 +162,7 @@ body::after {
   font-weight: 700;
   margin: 15px 0;
   font-family: "Gaegu", cursive;
-  color: var(--terracotta);
+  color: var(--accent-text);
 }
 
 .countdown {
@@ -192,7 +170,7 @@ body::after {
   font-size: 22px;
   font-family: "Gaegu", "Patrick Hand", cursive;
   font-weight: 700;
-  color: var(--terracotta);
+  color: var(--accent-text);
   min-height: 24px;
 }
 
@@ -243,16 +221,21 @@ body::after {
 .pencil-divider {
   position: relative;
   margin: 22px 4px 6px;
-  border-top: 2px dashed rgba(74, 63, 53, 0.5);
+  border-top: 2px dashed rgba(var(--line-rgb), 0.5);
 }
 .pencil-divider .paw {
   position: absolute;
   left: 50%;
   top: -1px;
   transform: translate(-50%, -50%) rotate(-10deg);
-  background: #fbf7ef;
+  background: var(--paper);
   padding: 2px 8px;
   line-height: 0;
+}
+/* CSS beats the SVG fill attribute, so the doodle follows the theme */
+.pencil-divider .paw g,
+.calico .zzz {
+  fill: var(--pencil);
 }
 
 /* ---------- timer numbers ---------- */
@@ -271,7 +254,7 @@ body::after {
 
 .time-up {
   background: var(--terracotta);
-  color: var(--paper);
+  color: var(--on-accent-light);
   padding: 20px;
   border-radius: var(--wobble);
   box-shadow: 2px 3px 0 var(--pencil-soft);
@@ -282,7 +265,7 @@ body::after {
   font-weight: 700;
   text-align: center;
   margin-bottom: 20px;
-  color: var(--paper);
+  color: var(--on-accent-light);
 }
 
 /* ---------- stopwatch page: warm golden craft card ---------- */
@@ -530,7 +513,7 @@ body.stopwatch-paused .trot-cat .trot-tail {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: #fffdf6;
+  background: var(--card);
   border: 1.5px solid var(--pencil);
   border-radius: var(--wobble);
   padding: 2px 14px;
@@ -538,7 +521,7 @@ body.stopwatch-paused .trot-cat .trot-tail {
   font-family: "Gaegu", cursive;
   font-weight: 700;
   font-size: 24px;
-  color: var(--terracotta);
+  color: var(--accent-text);
   letter-spacing: 1px;
   box-shadow: 1.5px 2px 0 var(--pencil-soft);
   min-width: 110px;
@@ -551,10 +534,10 @@ body.stopwatch-paused .trot-cat .trot-tail {
   align-items: center;
   justify-content: center;
   height: 120px;
-  background: #fffdf6;
+  background: var(--card);
   border: 1.5px solid var(--pencil);
   border-radius: 12px;
-  box-shadow: inset 1px 2px 4px rgba(74, 63, 53, 0.12);
+  box-shadow: inset 1px 2px 4px rgba(var(--shadow-rgb), 0.12);
   overflow: hidden;
   margin: 0 auto 10px;
 }
@@ -567,8 +550,8 @@ body.stopwatch-paused .trot-cat .trot-tail {
   right: 6px;
   height: 40px;
   background: rgba(240, 192, 90, 0.24);
-  border-top: 1.5px dashed rgba(74, 63, 53, 0.45);
-  border-bottom: 1.5px dashed rgba(74, 63, 53, 0.45);
+  border-top: 1.5px dashed rgba(var(--line-rgb), 0.45);
+  border-bottom: 1.5px dashed rgba(var(--line-rgb), 0.45);
   border-radius: 8px;
   pointer-events: none;
   z-index: 2;
@@ -586,11 +569,11 @@ body.stopwatch-paused .trot-cat .trot-tail {
 }
 .wheel-vignette-top {
   top: 0;
-  background: linear-gradient(to bottom, #fffdf6 20%, rgba(255, 253, 246, 0) 100%);
+  background: linear-gradient(to bottom, var(--card) 20%, rgba(var(--card-rgb), 0) 100%);
 }
 .wheel-vignette-bottom {
   bottom: 0;
-  background: linear-gradient(to top, #fffdf6 20%, rgba(255, 253, 246, 0) 100%);
+  background: linear-gradient(to top, var(--card) 20%, rgba(var(--card-rgb), 0) 100%);
 }
 
 /* Column Styles */
@@ -652,7 +635,7 @@ body.stopwatch-paused .trot-cat .trot-tail {
   font-family: "Gaegu", cursive;
   font-size: 22px;
   font-weight: 700;
-  color: #7d7065;
+  color: var(--muted);
   scroll-snap-align: center;
   user-select: none;
   cursor: pointer;
@@ -664,7 +647,7 @@ body.stopwatch-paused .trot-cat .trot-tail {
 .wheel-item.selected {
   transform: scale(1.15);
   opacity: 1;
-  color: #2b2623;
+  color: var(--ink-strong);
 }
 
 /* Footer Action Buttons */
@@ -697,17 +680,17 @@ body.stopwatch-paused .trot-cat .trot-tail {
 }
 
 .time-picker-btn.btn-cancel {
-  background: #fffdf6;
+  background: var(--card);
   color: var(--ink);
 }
 .time-picker-btn.btn-cancel:hover {
-  background: #fbeae5;
+  background: var(--danger-tint);
   color: var(--terracotta-deep);
 }
 
 .time-picker-btn.btn-set {
   background: var(--sage);
-  color: var(--paper);
+  color: var(--on-accent-light);
   font-weight: 700;
   padding: 6px 24px;
 }

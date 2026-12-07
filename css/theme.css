@@ -1,0 +1,83 @@
+/* ============================================================
+   Color tokens — the single source of truth for theme colors.
+   Pages and styles.css use these variables, never raw neutrals.
+   Light: cozy sketchbook. Dark (follows the system): sketchbook at night.
+   ============================================================ */
+:root {
+  color-scheme: light dark;
+
+  /* surfaces */
+  --paper: #fbf7ef; /* page background */
+  --card: #fffdf6; /* raised surfaces: inputs, buttons, display boxes */
+  --card-hover: #fffcf0;
+  --card-rgb: 255, 253, 246; /* for translucent fades of --card */
+  --page-honey: #dfb05b; /* stopwatch page */
+  --danger-tint: #fbeae5; /* hover tint for cancel-style buttons */
+
+  /* text & lines */
+  --ink: #3d342e;
+  --ink-strong: #2b2623;
+  --muted: #7d7065;
+  --pencil: #4a3f35; /* borders */
+  --pencil-soft: rgba(74, 63, 53, 0.25); /* sketchy offset shadows */
+  --line-rgb: 74, 63, 53; /* dashed lines & frames: rgba(var(--line-rgb), a) */
+  --shadow-rgb: 74, 63, 53; /* drop/inset shadows: rgba(var(--shadow-rgb), a) */
+  --accent-text: #d9725b; /* countdown lettering */
+
+  /* text on colored buttons — fixed, so it doesn't flip with the theme */
+  --on-accent-light: #fbf7ef;
+  --on-accent-dark: #3d342e;
+
+  /* accents */
+  --sage: #7d9b76;
+  --sage-deep: #6a8663;
+  --terracotta: #d9725b;
+  --terracotta-deep: #c25f49;
+  --ochre: #d99b43;
+  --ochre-deep: #c4883a;
+  --plum: #8c6583;
+  --plum-deep: #785571;
+  --sky: #7aaed6;
+  --sky-deep: #679ec7;
+  --gold: #f0c05a;
+  --honey: #dfb05b;
+  --espresso: #23212c;
+
+  --wobble: 255px 15px 225px 15px / 15px 225px 15px 255px;
+  --paper-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.055'/%3E%3C/svg%3E");
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #26232e;
+    --card: #302c3a;
+    --card-hover: #3a3546;
+    --card-rgb: 48, 44, 58;
+    --page-honey: #3a2b18;
+    --danger-tint: #4a2e2a;
+
+    --ink: #efe8da;
+    --ink-strong: #fbf7ef;
+    --muted: #a89d8e;
+    --pencil: #cbbfae;
+    --pencil-soft: rgba(0, 0, 0, 0.45);
+    --line-rgb: 203, 191, 174;
+    --shadow-rgb: 0, 0, 0;
+    --accent-text: #ec8a72;
+
+    /* accents dimmed slightly so they don't glare at night */
+    --sage: #6f8a69;
+    --sage-deep: #5f7a5a;
+    --terracotta: #c9654f;
+    --terracotta-deep: #b25542;
+    --ochre: #c88c3a;
+    --ochre-deep: #b37c33;
+    --plum: #7d5a75;
+    --plum-deep: #6b4c64;
+    --sky: #6c9cc2;
+    --sky-deep: #5c8db4;
+    --gold: #e3b452;
+
+    --paper-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.08'/%3E%3C/svg%3E");
+  }
+}

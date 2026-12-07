@@ -1,266 +1,175 @@
-import { calculateTimeRemaining, formatTime } from "./utils.js";
+import "./dev-shim.js"; // must stay first: mocks chrome.* when opened outside the extension
+import {
+  calculateTimeRemaining,
+  currentHHMM,
+  formatDuration,
+  msUntilTimeOfDay,
+  parseHHMM,
+  startSecondTicker,
+} from "./utils.js";
 import { initTimePicker } from "./time-picker.js";
+import {
+  KEYS,
+  getKey,
+  setKey,
+  getTimer,
+  setTimer,
+  clearTimer,
+  isTimerPaused,
+  timerRemainingMs,
+  onKeyChange,
+} from "./storage.js";
+import { openFloatingWindow } from "./windows.js";
 
-const targetTimeInput = document.getElementById("target-time");
-const customTimeInput = document.getElementById("custom-time");
-const setTimerButton = document.getElementById("set-timer");
-const resetTimerButton = document.getElementById("reset-timer");
-const countdownElement = document.getElementById("countdown");
+/*
+ * The popup never runs timers itself: it writes state to storage, opens a
+ * floating window, and closes. See storage.js for the storage contract.
+ */
 
-// Time difference calculator elements
-const fromTimeInput = document.getElementById("from-time");
-const toTimeInput = document.getElementById("to-time");
-const calculateDiffButton = document.getElementById("calculate-diff");
-const timeDifferenceElement = document.getElementById("time-difference");
+const WINDOWS = {
+  timer: { page: "pages/timer.html", width: 180, height: 170, idKey: KEYS.timerWindowId },
+  stopwatch: { page: "pages/stopwatch.html", width: 210, height: 200, idKey: KEYS.stopwatchWindowId },
+  pomodoro: { page: "pages/pomodoro.html", width: 200, height: 380, idKey: KEYS.pomodoroWindowId },
+};
 
-// Initialize tactile scroll wheel time pickers
+const $ = (id) => document.getElementById(id);
+
+const targetTimeInput = $("target-time");
+const customTimeInput = $("custom-time");
+const countdownElement = $("countdown");
+const fromTimeInput = $("from-time");
+const toTimeInput = $("to-time");
+const timeDifferenceElement = $("time-difference");
+
 initTimePicker(targetTimeInput, { title: "Target Time" });
 initTimePicker(fromTimeInput, { title: "From Time" });
 initTimePicker(toTimeInput, { title: "To Time" });
 
-// Safe mock shim for testing in regular browser tab without extension host
-if (typeof window.chrome === "undefined" || !window.chrome.storage) {
-  window.chrome = window.chrome || {};
-  const mockStore = {};
-  window.chrome.storage = {
-    local: {
-      get: (keys, cb) => {
-        const res = {};
-        const keyArr = Array.isArray(keys) ? keys : typeof keys === "string" ? [keys] : Object.keys(keys || {});
-        keyArr.forEach((k) => { res[k] = mockStore[k]; });
-        if (cb) cb(res);
-      },
-      set: (obj, cb) => {
-        Object.assign(mockStore, obj);
-        if (cb) cb();
-      },
-      remove: (keys, cb) => {
-        const keyArr = Array.isArray(keys) ? keys : [keys];
-        keyArr.forEach((k) => delete mockStore[k]);
-        if (cb) cb();
-      },
-    },
-  };
-  window.chrome.windows = window.chrome.windows || { create: () => {} };
-  window.chrome.tabs = window.chrome.tabs || { query: (q, cb) => cb && cb([]) };
-}
+/* ── Countdown display ────────────────────────────────────────── */
 
-// Set default value for fromTimeInput to current time
-function setCurrentTimeAsDefault() {
-  const now = new Date();
-  const hours = now.getHours().toString().padStart(2, "0");
-  const minutes = now.getMinutes().toString().padStart(2, "0");
-  fromTimeInput.value = `${hours}:${minutes}`;
+let activeTimer = null; // mirror of the `timer` storage key
 
-  // Load saved times from storage or use current time as default for "from"
-  chrome.storage.local.get(["toTime"], (result) => {
-    fromTimeInput.value = `${hours}:${minutes}`;
-
-    if (result.toTime) {
-      toTimeInput.value = result.toTime;
-      if (fromTimeInput.value) {
-        calculateTimeDifference();
-      }
-    }
-  });
-}
-
-// Call this function when the page loads
-setCurrentTimeAsDefault();
-
-let customEndTime = null;
-
-function updateCountdown() {
-  const targetTime = targetTimeInput.value;
-  const customTime = customTimeInput.value;
-
-  if (targetTime) {
-    const targetDate = new Date();
-    const [hours, minutes] = targetTime.split(":").map(Number);
-    targetDate.setHours(hours);
-    targetDate.setMinutes(minutes);
-    targetDate.setSeconds(0);
-
-    const now = new Date();
-    let diff = targetDate - now;
-
-    // If the target time is earlier than now, assume it's for the next day
-    if (diff <= 0) {
-      targetDate.setDate(targetDate.getDate() + 1);
-      diff = targetDate - now;
-    }
-
-    if (diff <= 0) {
-      countdownElement.textContent = "Time is up!";
-    } else {
-      const time = calculateTimeRemaining(diff);
-      countdownElement.textContent = formatTime(
-        time.hours,
-        time.minutes,
-        time.seconds
-      );
-    }
-  } else if (customEndTime || customTime) {
-    if (!customEndTime && customTime) {
-      customEndTime = Date.now() + parseFloat(customTime) * 60 * 1000;
-    }
-    const diff = customEndTime ? customEndTime - Date.now() : 0;
-    if (diff <= 0) {
-      countdownElement.textContent = "Time is up!";
-    } else {
-      const time = calculateTimeRemaining(diff);
-      countdownElement.textContent = formatTime(
-        time.hours,
-        time.minutes,
-        time.seconds
-      );
-    }
-  }
-}
-
-customTimeInput.addEventListener("input", () => {
-  if (customTimeInput.value) {
-    customEndTime = Date.now() + parseFloat(customTimeInput.value) * 60 * 1000;
-  } else {
-    customEndTime = null;
-  }
-  updateCountdown();
-});
-
-chrome.storage.local.get(["targetTime", "customTime"], (result) => {
-  if (result.targetTime) {
-    targetTimeInput.value = result.targetTime;
-    updateCountdown();
-  } else if (result.customTime) {
-    customEndTime = Date.now() + result.customTime * 1000;
-    updateCountdown();
-  }
-});
-
-setInterval(updateCountdown, 1000);
-
-resetTimerButton.addEventListener("click", () => {
-  targetTimeInput.value = "";
-  customTimeInput.value = "";
-  customEndTime = null;
-  countdownElement.textContent = "";
-  chrome.storage.local.remove(["targetTime", "customTime"]);
-});
-
-// Function to calculate time difference between two time inputs
-function calculateTimeDifference() {
-  const fromTime = fromTimeInput.value;
-  const toTime = toTimeInput.value;
-
-  if (!fromTime || !toTime) {
+function renderCountdown() {
+  if (activeTimer) {
+    const remaining = timerRemainingMs(activeTimer);
+    countdownElement.textContent =
+      remaining <= 0
+        ? "Time is up!"
+        : formatDuration(remaining, { ceil: true }) +
+          (isTimerPaused(activeTimer) ? " (paused)" : "");
     return;
   }
 
-  // Save the selected times to storage
-  chrome.storage.local.set({
-    fromTime: fromTime,
-    toTime: toTime,
-  });
-
-  const [fromHours, fromMinutes] = fromTime.split(":").map(Number);
-  const [toHours, toMinutes] = toTime.split(":").map(Number);
-
-  // Create Date objects for comparison
-  const fromDate = new Date();
-  fromDate.setHours(fromHours, fromMinutes, 0, 0);
-
-  const toDate = new Date();
-  toDate.setHours(toHours, toMinutes, 0, 0);
-
-  // If toTime is earlier than fromTime, assume it's for the next day
-  if (toDate < fromDate) {
-    toDate.setDate(toDate.getDate() + 1);
+  // No timer running: preview whatever is being entered
+  const targetTime = targetTimeInput.value;
+  const customMinutes = parseFloat(customTimeInput.value);
+  if (targetTime) {
+    countdownElement.textContent = formatDuration(msUntilTimeOfDay(targetTime), { ceil: true });
+  } else if (customMinutes > 0) {
+    countdownElement.textContent = formatDuration(customMinutes * 60000, { ceil: true });
+  } else {
+    countdownElement.textContent = "";
   }
-
-  // Calculate the difference in milliseconds
-  const diffMs = toDate - fromDate;
-
-  // Convert to hours and minutes
-  const time = calculateTimeRemaining(diffMs);
-
-  // Display the difference
-  timeDifferenceElement.textContent = `${time.hours} hour${
-    time.hours !== 1 ? "s" : ""
-  } ${time.minutes} minute${time.minutes !== 1 ? "s" : ""}`;
 }
 
-// Also calculate difference and save values when input values change
-fromTimeInput.addEventListener("change", () => {
-  // Save the value to storage
-  chrome.storage.local.set({ fromTime: fromTimeInput.value });
-  calculateTimeDifference();
-});
+function applyTimer(timer) {
+  activeTimer = timer || null;
+  if (activeTimer?.mode === "target") targetTimeInput.value = activeTimer.targetTime;
+  renderCountdown();
+}
 
-toTimeInput.addEventListener("change", () => {
-  // Save the value to storage
-  chrome.storage.local.set({ toTime: toTimeInput.value });
-  calculateTimeDifference();
-});
+targetTimeInput.addEventListener("change", renderCountdown);
+customTimeInput.addEventListener("input", renderCountdown);
 
-// Replace the setTimerButton event listener to call startTimer
-setTimerButton.addEventListener("click", () => {
-  const targetTime = targetTimeInput.value;
-  const customTime = customTimeInput.value;
-
-  if (targetTime || customTime) {
-    if (targetTime) {
-      chrome.storage.local.set({ targetTime });
-    } else if (customTime) {
-      chrome.storage.local.set({ customTime: parseInt(customTime) * 60 });
-    }
-
-    // Create the timer window at right side, top position
-    chrome.windows.create({
-      url: "pages/timer.html",
-      type: "popup",
-      width: 180,
-      height: 170,
-      left: screen.width - 250, // Position near right edge
-      top: 110, // Position near top
-      focused: true,
-    });
-
-    // Close the popup
-    closePopup();
+// Stay in sync when the timer finishes, pauses or is cancelled
+onKeyChange(KEYS.timer, (timer) => {
+  if (!timer) {
+    targetTimeInput.value = "";
+    customTimeInput.value = "";
   }
+  applyTimer(timer);
 });
 
-// Replace the stopwatch button event listener to directly call closePopup
-document.getElementById("start-stopwatch").addEventListener("click", () => {
-  // Create the stopwatch window at right side, top position
-  chrome.windows.create({
-    url: "pages/stopwatch.html",
-    type: "popup",
-    width: 210,
-    height: 200,
-    left: screen.width - 200, // Position near right edge
-    top: 110, // Position near top
-  });
+getTimer().then(applyTimer);
+startSecondTicker(renderCountdown);
 
-  // Close the popup immediately after creating the window
-  closePopup();
+/* ── Timer actions ────────────────────────────────────────────── */
+
+// Stop any running timer. State is cleared *before* the window closes, so
+// background.js's onRemoved handler can't race and wipe a newly set timer.
+async function cancelActiveTimer() {
+  const windowId = await getKey(KEYS.timerWindowId);
+  await clearTimer();
+  if (typeof windowId === "number") {
+    await chrome.windows.remove(windowId).catch(() => {});
+  }
+}
+
+$("reset-timer").addEventListener("click", async () => {
+  await cancelActiveTimer();
+  targetTimeInput.value = "";
+  customTimeInput.value = "";
+  applyTimer(null);
 });
 
-// Pomodoro button — opens the pomodoro floating window
-document.getElementById("start-pomodoro").addEventListener("click", () => {
-  chrome.windows.create({
-    url: "pages/pomodoro.html",
-    type: "popup",
-    width: 200,
-    height: 380,
-    left: screen.width - 100,
-    top: 110,
-  });
+$("set-timer").addEventListener("click", async () => {
+  const targetTime = targetTimeInput.value;
+  const customMinutes = parseFloat(customTimeInput.value);
+  if (!targetTime && !(customMinutes > 0)) return;
 
-  closePopup();
+  // Only one timer at a time — replace whatever was running
+  await cancelActiveTimer();
+
+  // The end time is fixed now, so a timer that elapses while the PC sleeps
+  // still rings on wake instead of rolling over to tomorrow
+  const now = Date.now();
+  const timer = targetTime
+    ? { mode: "target", targetTime, endTime: now + msUntilTimeOfDay(targetTime, now), remainingMs: null }
+    : { mode: "duration", endTime: now + customMinutes * 60000, remainingMs: null };
+
+  // State must be saved before the window opens, or timer.js finds nothing
+  await setTimer(timer);
+  await openWindow("timer", { reuse: false });
 });
 
-// Function to close the popup window
-function closePopup() {
+async function openWindow(kind, options = {}) {
+  const { page, ...rest } = WINDOWS[kind];
+  await openFloatingWindow(page, { ...rest, ...options });
   window.close();
 }
+
+$("start-stopwatch").addEventListener("click", () => openWindow("stopwatch"));
+$("start-pomodoro").addEventListener("click", () => openWindow("pomodoro"));
+
+/* ── Time difference calculator ───────────────────────────────── */
+
+function renderTimeDifference() {
+  const fromTime = fromTimeInput.value;
+  const toTime = toTimeInput.value;
+  if (!fromTime || !toTime) return;
+
+  const [fromH, fromM] = parseHHMM(fromTime);
+  const [toH, toM] = parseHHMM(toTime);
+  // "to" earlier than "from" means the next day
+  let diffMinutes = toH * 60 + toM - (fromH * 60 + fromM);
+  if (diffMinutes < 0) diffMinutes += 24 * 60;
+
+  const { hours, minutes } = calculateTimeRemaining(diffMinutes * 60000);
+  timeDifferenceElement.textContent =
+    `${hours} hour${hours !== 1 ? "s" : ""} ${minutes} minute${minutes !== 1 ? "s" : ""}`;
+}
+
+fromTimeInput.addEventListener("change", renderTimeDifference);
+toTimeInput.addEventListener("change", () => {
+  setKey(KEYS.toTime, toTimeInput.value);
+  renderTimeDifference();
+});
+
+// "From" always starts at the current time; "to" is remembered
+fromTimeInput.value = currentHHMM();
+getKey(KEYS.toTime).then((toTime) => {
+  if (toTime) {
+    toTimeInput.value = toTime;
+    renderTimeDifference();
+  }
+});

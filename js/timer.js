@@ -1,181 +1,123 @@
-import { calculateTimeRemaining, formatTime } from "./utils.js";
+import { formatDuration, startSecondTicker } from "./utils.js";
+import {
+  KEYS,
+  getTimer,
+  setTimer,
+  removeKeys,
+  isTimerPaused,
+  timerRemainingMs,
+  onKeyChange,
+} from "./storage.js";
+import { playAlarm } from "./sound.js";
 
-const notificationSound = new Audio("../assets/idiot.mp3");
+/*
+ * Floating timer window. State comes from the `timer` storage key (see
+ * storage.js); remaining time is always derived from the clock.
+ * The window id is stored by windows.js; background.js cancels the timer
+ * when this window closes.
+ */
 
-let notificationPlayed = false;
-let timerInterval;
-let isPaused = false; // Track if timer is paused
-let appliedWindowHeight;
+const WINDOW_HEIGHT = { duration: 150, target: 130 };
 
-const CUSTOM_TIMER_WINDOW_HEIGHT = 150;
-const TARGET_TIME_WINDOW_HEIGHT = 130;
+const timerElement = document.getElementById("timer");
 
-function resizeTimerWindow(isCustomTimer) {
-  const height = isCustomTimer
-    ? CUSTOM_TIMER_WINDOW_HEIGHT
-    : TARGET_TIME_WINDOW_HEIGHT;
+let timer = null;
+let stopTicker = null;
+let finished = false;
+let pauseButton = null;
 
-  if (appliedWindowHeight === height) {
-    return;
+async function resizeWindow(mode) {
+  try {
+    const win = await chrome.windows.getCurrent();
+    await chrome.windows.update(win.id, { height: WINDOW_HEIGHT[mode] });
+  } catch (error) {
+    console.error("Unable to resize the timer window:", error);
   }
-
-  chrome.windows.getCurrent((currentWindow) => {
-    if (chrome.runtime.lastError) {
-      console.error(
-        "Unable to get the timer window:",
-        chrome.runtime.lastError.message,
-      );
-      return;
-    }
-
-    if (typeof currentWindow.id !== "number") {
-      console.error("Unable to resize the timer window: missing window ID.");
-      return;
-    }
-
-    chrome.windows.update(currentWindow.id, { height }, () => {
-      if (chrome.runtime.lastError) {
-        console.error(
-          "Unable to resize the timer window:",
-          chrome.runtime.lastError.message,
-        );
-        return;
-      }
-
-      appliedWindowHeight = height;
-    });
-  });
-}
-
-// Focus the window when the timer is loaded
-window.onload = () => {
-  window.focus();
-  setFromInputToCurrentTime();
-
-  // Create pause button for custom timer
-  createPauseButton();
-};
-
-function setFromInputToCurrentTime() {
-  // This function would set the from time if needed
-  // Implementation would be here if needed
 }
 
 function createPauseButton() {
-  // Create the pause button element
-  const pauseButton = document.createElement("button");
+  pauseButton = document.createElement("button");
   pauseButton.id = "pauseButton";
-  pauseButton.textContent = "Pause";
-  pauseButton.style.marginTop = "10px";
-  pauseButton.style.padding = "8px 15px";
-  pauseButton.style.cursor = "pointer";
-  pauseButton.style.backgroundColor = "#007bff";
-  pauseButton.style.color = "white";
-  pauseButton.style.border = "none";
-  pauseButton.style.borderRadius = "4px";
-  pauseButton.style.display = "none"; // Initially hidden
-  pauseButton.style.margin = "10px auto";
-  pauseButton.style.display = "block";
+  pauseButton.addEventListener("click", togglePause);
+  timerElement.after(pauseButton);
+  updatePauseButton();
+}
 
-  // Add click handler
-  pauseButton.addEventListener("click", function () {
-    isPaused = !isPaused;
-    pauseButton.textContent = isPaused ? "Resume" : "Pause";
-    pauseButton.style.backgroundColor = isPaused ? "#28a745" : "#007bff";
-  });
+function updatePauseButton() {
+  if (!pauseButton) return;
+  const paused = isTimerPaused(timer);
+  pauseButton.textContent = paused ? "Resume" : "Pause";
+  pauseButton.classList.toggle("paused", paused);
+}
 
-  // Add to DOM after the timer
-  const timerElement = document.getElementById("timer");
-  if (timerElement) {
-    timerElement.parentNode.insertBefore(pauseButton, timerElement.nextSibling);
+function togglePause() {
+  if (finished || !timer) return;
+
+  const now = Date.now();
+  timer = isTimerPaused(timer)
+    ? { ...timer, endTime: now + timer.remainingMs, remainingMs: null }
+    : { ...timer, endTime: null, remainingMs: Math.max(0, timer.endTime - now) };
+
+  setTimer(timer);
+  updatePauseButton();
+  restartTicker();
+}
+
+function finish() {
+  finished = true;
+  stopTicker?.();
+
+  timerElement.textContent = "Time is up!";
+  document.body.style.background = "rgba(220, 53, 69, 0.9)";
+  // (not `hidden`: the page CSS sets display:block on the button)
+  if (pauseButton) pauseButton.style.display = "none";
+
+  playAlarm();
+
+  // Done — clear it so the popup no longer shows it (window id stays until close)
+  removeKeys(KEYS.timer);
+}
+
+function render() {
+  if (finished || !timer) return;
+
+  const remaining = timerRemainingMs(timer);
+  if (remaining <= 0) {
+    finish();
+    return;
+  }
+  timerElement.textContent = formatDuration(remaining, { ceil: true });
+}
+
+/** Tick once per displayed second; a paused timer needs no ticking at all */
+function restartTicker() {
+  stopTicker?.();
+  stopTicker = null;
+  if (isTimerPaused(timer)) {
+    render();
+    return;
+  }
+  // Align ticks to the moments the displayed (rounded-up) second changes
+  stopTicker = startSecondTicker(render, timer.endTime);
+}
+
+// Cancelled elsewhere (popup Reset / new timer) → close this window
+onKeyChange(KEYS.timer, (newValue) => {
+  if (!finished && newValue === undefined) window.close();
+});
+
+async function init() {
+  timer = await getTimer();
+  if (!timer) {
+    // Nothing to show (e.g. window restored after the timer was cleared)
+    window.close();
+    return;
   }
 
-  // Check if this is a custom timer and show the button accordingly
-  chrome.storage.local.get(["customTime", "targetTime"], (result) => {
-    const isCustomTimer = Boolean(result.customTime && !result.targetTime);
-    pauseButton.style.display = isCustomTimer ? "block" : "none";
-    resizeTimerWindow(isCustomTimer);
-  });
+  window.focus();
+  if (timer.mode === "duration") createPauseButton();
+  resizeWindow(timer.mode);
+  restartTicker();
 }
 
-function updateTimer() {
-  chrome.storage.local.get(["targetTime", "customTime"], (result) => {
-    if (!result.targetTime && !result.customTime) {
-      notificationPlayed = false;
-      return;
-    }
-
-    // Show/hide pause button based on timer type
-    const pauseButton = document.getElementById("pauseButton");
-    const isCustomTimer = Boolean(result.customTime && !result.targetTime);
-    if (pauseButton) {
-      pauseButton.style.display = isCustomTimer ? "block" : "none";
-    }
-    resizeTimerWindow(isCustomTimer);
-
-    let diff;
-    if (result.targetTime) {
-      const targetDate = new Date();
-      const [hours, minutes] = result.targetTime.split(":").map(Number);
-      targetDate.setHours(hours);
-      targetDate.setMinutes(minutes);
-      targetDate.setSeconds(0);
-
-      const now = new Date();
-      diff = targetDate - now;
-
-      // If the target time was set for earlier today (more than 1 minute ago), assume it's for the next day
-      if (diff < -60000) {
-        targetDate.setDate(targetDate.getDate() + 1);
-        diff = targetDate - now;
-      }
-    } else if (result.customTime) {
-      diff = result.customTime * 1000;
-    }
-
-    if (diff <= 0) {
-      document.getElementById("timer").textContent = "Time is up!";
-      document.body.style.background = "rgba(220, 53, 69, 0.9)";
-
-      // Play notification sound only once when timer ends
-      if (!notificationPlayed) {
-        notificationSound.play().catch((error) => {
-          console.error("Error playing notification sound:", error);
-        });
-        notificationPlayed = true;
-      }
-
-      if (result.targetTime) {
-        chrome.storage.local.remove("targetTime");
-        // Clear the interval to stop checking time
-        clearInterval(timerInterval);
-      } else if (result.customTime) {
-        chrome.storage.local.remove("customTime");
-        // Clear the interval to stop checking time
-        clearInterval(timerInterval);
-
-        // Hide pause button when timer ends
-        if (pauseButton) {
-          pauseButton.style.display = "none";
-        }
-      }
-    } else {
-      const time = calculateTimeRemaining(diff);
-      const timeString = formatTime(time.hours, time.minutes, time.seconds);
-      document.getElementById("timer").textContent = timeString;
-
-      if (result.customTime) {
-        // Only decrement if not paused
-        if (!isPaused) {
-          chrome.storage.local.set({
-            customTime: result.customTime - 1,
-          });
-        }
-      }
-    }
-  });
-}
-
-// Update every second and store the interval ID
-timerInterval = setInterval(updateTimer, 1000);
-updateTimer();
+init();

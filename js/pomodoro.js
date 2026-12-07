@@ -1,5 +1,16 @@
-const WORK_MS = 90 * 60 * 1000; // 90 minutes in ms
-const BREAK_MS = 20 * 60 * 1000; // 20 minutes in ms
+import { padZero, startSecondTicker } from "./utils.js";
+import { playAlarm } from "./sound.js";
+
+/*
+ * Pomodoro state is kept in memory only. Remaining time is derived from the
+ * real clock, and phases advance on exact boundaries, so throttled timers or
+ * the PC sleeping through several phases never cause drift.
+ */
+
+const PHASES = {
+  work: { ms: 90 * 60 * 1000, color: "#f0c05a" },
+  break: { ms: 20 * 60 * 1000, color: "#ff8a6b" },
+};
 const CIRCUMFERENCE = 2 * Math.PI * 90;
 
 const timerEl = document.getElementById("pomodoro-timer");
@@ -7,79 +18,55 @@ const ring = document.getElementById("pomodoro-ring");
 const cycleEl = document.getElementById("cycle-count");
 const stopBtn = document.getElementById("stop-pomodoro");
 
-const sound = new Audio("../assets/idiot.mp3");
-
-let phaseStart = Date.now(); // wall-clock timestamp of when current phase began
+let phaseStart = Date.now(); // wall-clock start of the current phase
 let isBreak = false;
 let cycleCount = 1;
-let interval = null;
 
-function phaseDuration() {
-  return isBreak ? BREAK_MS : WORK_MS;
+const currentPhase = () => (isBreak ? PHASES.break : PHASES.work);
+
+/** Long minutes ("90:00"), matching the pomodoro look */
+function formatMinutes(totalSecs) {
+  return `${padZero(Math.floor(totalSecs / 60))}:${padZero(totalSecs % 60)}`;
 }
 
-// Always derived from real clock — immune to throttled setInterval
-function secondsLeft() {
-  const remaining = phaseDuration() - (Date.now() - phaseStart);
-  return Math.max(0, Math.ceil(remaining / 1000));
-}
-
-function formatTime(secs) {
-  const m = Math.floor(secs / 60)
-    .toString()
-    .padStart(2, "0");
-  const s = (secs % 60).toString().padStart(2, "0");
-  return `${m}:${s}`;
-}
-
-function updateDisplay() {
-  const secs = secondsLeft();
-  timerEl.textContent = formatTime(secs);
+/** Visual changes that only happen when the phase flips */
+function renderPhase() {
+  ring.style.stroke = currentPhase().color;
+  document.body.classList.toggle("break-mode", isBreak);
   cycleEl.textContent = `Cycle ${cycleCount}`;
+}
 
-  // Ring progress
-  const totalSecs = phaseDuration() / 1000;
-  const progress = secs / totalSecs; // 1.0 = full, 0.0 = empty
-  ring.style.strokeDashoffset = CIRCUMFERENCE * (1 - progress);
-  ring.style.stroke = isBreak ? "#ff8a6b" : "#f0c05a";
-
-  if (isBreak) {
-    document.body.classList.add("break-mode");
-  } else {
-    document.body.classList.remove("break-mode");
+/** Advance through every phase boundary already passed. Returns true if any. */
+function advancePhases(now) {
+  let advanced = false;
+  while (now - phaseStart >= currentPhase().ms) {
+    phaseStart += currentPhase().ms;
+    if (isBreak) cycleCount++;
+    isBreak = !isBreak;
+    advanced = true;
   }
+  return advanced;
 }
 
 function tick() {
-  if (secondsLeft() <= 0) {
-    // Ring the bell
-    sound.currentTime = 0;
-    sound.play().catch(() => {});
-
-    // Flip phase and reset wall-clock anchor
-    if (isBreak) {
-      isBreak = false;
-      cycleCount++;
-    } else {
-      isBreak = true;
-    }
-    phaseStart = Date.now();
+  const now = Date.now();
+  if (advancePhases(now)) {
+    playAlarm();
+    renderPhase();
   }
 
-  updateDisplay();
+  const { ms } = currentPhase();
+  const remainingMs = ms - (now - phaseStart);
+  const secs = Math.max(0, Math.ceil(remainingMs / 1000));
+  timerEl.textContent = formatMinutes(secs);
+  ring.style.strokeDashoffset = CIRCUMFERENCE * (1 - secs / (ms / 1000));
 }
 
-function start() {
-  phaseStart = Date.now();
-  updateDisplay();
-  interval = setInterval(tick, 1000);
-}
+renderPhase();
+// Tick exactly when the displayed second changes
+const stopTicker = startSecondTicker(tick, phaseStart);
 
-function stop() {
-  clearInterval(interval);
+stopBtn.addEventListener("click", () => {
+  stopTicker();
   window.close();
-}
-
-stopBtn.addEventListener("click", stop);
-
-start();
+});

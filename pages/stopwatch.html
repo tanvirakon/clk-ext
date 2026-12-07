@@ -2,18 +2,14 @@
 <html lang="en">
   <head>
     <title>Stopwatch</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Gaegu:wght@300;400;700&family=Patrick+Hand&display=swap"
-      rel="stylesheet"
-    />
+    <link rel="stylesheet" href="../css/fonts.css" />
+    <link rel="stylesheet" href="../css/theme.css" />
     <link rel="stylesheet" href="../css/styles.css" />
     <style>
       /* --- Stopwatch golden craft page --- */
       html,
       body {
-        background: var(--honey);
+        background: var(--page-honey);
         margin: 0;
         width: 100%;
         padding: 1px 1px;
@@ -35,7 +31,7 @@
         background: var(--paper);
         border: 2px solid var(--pencil);
         border-radius: var(--wobble);
-        box-shadow: 2px 3px 0 rgba(74, 63, 53, 0.3);
+        box-shadow: 2px 3px 0 rgba(var(--shadow-rgb), 0.3);
         padding: 3px 2px;
         max-width: 220px;
         margin: 3px auto 5px;
@@ -52,20 +48,17 @@
         font-family: "Gaegu", cursive;
         font-weight: 400;
         font-size: 15px;
-        color: #8a6d3b;
+        color: var(--muted);
         margin: 4px 0 0;
         min-height: 14px;
       }
 
       #new-stopwatch {
-        background: #fffdf6;
+        background: var(--card);
         color: var(--ink);
       }
       #new-stopwatch:hover {
-        background: #f3ead6;
-      }
-      #start-stopwatch {
-        display: none;
+        background: var(--card-hover);
       }
 
       /* --- trotting tabby above the display --- */
@@ -73,11 +66,18 @@
         width: 90px;
         margin-bottom: 0;
       }
+      .trot-cat .motion {
+        stroke: #b3793a;
+      }
+      @media (prefers-color-scheme: dark) {
+        .trot-cat .motion {
+          stroke: #e0b070;
+        }
+      }
     </style>
   </head>
   <body>
     <div class="stopwatch-controls">
-      <button id="start-stopwatch" class="timer-button">Start</button>
       <button id="pause-stopwatch" class="timer-button">Pause</button>
       <button id="new-stopwatch" class="timer-button">Reset</button>
     </div>
@@ -165,7 +165,7 @@
             stroke-linecap="round" />
         </g>
         <!-- motion dashes -->
-        <g stroke="#b3793a" stroke-width="2.4" stroke-linecap="round" opacity="0.55">
+        <g class="motion" stroke="#b3793a" stroke-width="2.4" stroke-linecap="round" opacity="0.55">
           <path d="M6 62 h10 M2 72 h8 M10 82 h8" />
         </g>
       </svg>

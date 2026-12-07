@@ -2,15 +2,16 @@
 <html lang="en">
   <head>
     <title>Pomodoro Timer</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Gaegu:wght@300;400;700&family=Patrick+Hand&display=swap"
-      rel="stylesheet"
-    />
+    <link rel="stylesheet" href="../css/fonts.css" />
+    <link rel="stylesheet" href="../css/theme.css" />
     <link rel="stylesheet" href="../css/styles.css" />
     <style>
-      /* --- Pomodoro night page --- */
+      /* --- Pomodoro night page: always dark, so pin the tokens it uses --- */
+      :root {
+        --gold: #f0c05a;
+        --terracotta: #d9725b;
+        --terracotta-deep: #c25f49;
+      }
       html,
       body {
         background: var(--espresso);
@@ -66,8 +67,8 @@
       }
       #stop-pomodoro {
         background: var(--terracotta);
-        color: var(--paper);
-        border-color: var(--pencil);
+        color: var(--on-accent-light);
+        border-color: #4a3f35;
       }
       #stop-pomodoro:hover {
         background: var(--terracotta-deep);
